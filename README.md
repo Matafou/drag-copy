@@ -1,0 +1,117 @@
+# drag-copy
+
+Select text with the mouse, anywhere, and have it inserted **at point** as
+soon as the button is released, without moving point, without touching the
+region, and without text properties.
+
+It is a self-contained take on the idea of the built-in `mouse-copy.el`
+(`mouse-drag-secondary-pasting`), with these differences:
+
+- the selection follows the standard Emacs click rules (`mouse-start-end`):
+  drag to select characters, double-click to select words (or a whole sexp
+  or string when clicking on a delimiter), triple-click to select lines;
+- a double or triple click with no drag is enough to copy a word or a line;
+- the inserted text is plain, and the kill ring is left alone when copying;
+- the secondary selection is not used: `mouse-copy.el` works by dragging
+  out a secondary selection (`mouse-drag-secondary`) and so overwrites
+  both Emacs' secondary selection and the system `SECONDARY` selection.
+  `drag-copy` leaves them alone, free for other uses (`M-mouse-1` /
+  `M-mouse-2`, other programs).  Only the highlight face is borrowed
+  by default (see `drag-copy-face`).
+
+## History: XEmacs' `mouse-track-insert`
+
+This brings back a feature that XEmacs had out of the box, with the same
+default bindings:
+
+| XEmacs command                  | XEmacs binding  | drag-copy        |
+|---------------------------------|-----------------|------------------|
+| `mouse-track-insert`            | `C-button1`     | `drag-copy`      |
+| `mouse-track-delete-and-insert` | `C-Sh-button1`  | `drag-copy-move` |
+
+As with XEmacs' `mouse-track`, the selection unit (characters, words,
+lines) depends on the click count, point does not move, and the selected
+text is inserted at point as soon as the button is released (and, for the
+second command, deleted from its original place).  See the
+[XEmacs manual, "Additional Mouse Operations"](https://www.sxemacs.org/docs/sxemacs/Additional-Mouse-Operations.html)
+(SXEmacs copy) and XEmacs'
+[`lisp/mouse.el`](https://sources.debian.org/src/xemacs21/21.4.24-9/lisp/mouse.el).
+GNU Emacs never had an equivalent in its default configuration;
+`mouse-copy.el` is the closest built-in approximation.
+
+## Installation
+
+From MELPA (once accepted):
+
+```elisp
+(use-package drag-copy
+  :ensure t
+  :config (drag-copy-mode 1))
+```
+
+Manually: put `drag-copy.el` in your `load-path`, then
+
+```elisp
+(require 'drag-copy)
+(drag-copy-mode 1)
+```
+
+## Usage
+
+With `drag-copy-mode` on:
+
+| Gesture                            | Effect                              |
+|------------------------------------|-------------------------------------|
+| `C-mouse-1` drag                   | copy the selected characters to point |
+| `C-mouse-1` double click (+ drag)  | copy the word(s) / sexp to point    |
+| `C-mouse-1` triple click (+ drag)  | copy the line(s) to point           |
+| `C-S-mouse-1`, same gestures       | move the text to point              |
+
+Any other key or button pressed during the drag cancels it (and is then
+executed normally); `C-g` cancels too.
+
+This shadows the default `C-down-mouse-1` binding (`mouse-buffer-menu`).
+To use other buttons, rebind in `drag-copy-mode-map`, or on any keymap:
+
+```elisp
+(drag-copy-bind global-map 'M-mouse-1 #'drag-copy)
+(drag-copy-bind global-map 'M-S-mouse-1 #'drag-copy-move)
+```
+
+`drag-copy-bind` binds the single, double and triple press events, and
+the corresponding release events to `ignore`.  Binding the three press
+events is necessary: when only the single-click binding exists, Emacs
+uses it for double clicks too, but erases the click count from the event.
+
+## Customization
+
+- `drag-copy-kill-ring-save`: also push the text to the kill ring:
+  `nil` (never), `t` (always), `move` (only when moving, the default).
+- `drag-copy-wait-for-triple-click` (default `t`): after a double click
+  without drag, wait up to `double-click-time` for a third click before
+  inserting the word.  Without it, a triple click inserts the word, then the
+  line.  Set to `nil` for instant word copy if you never triple-click.
+- `drag-copy-face` (default `secondary-selection`): highlight of the text
+  being selected.
+
+## Notes
+
+- Moving is safe: the text is inserted first and the source deleted after;
+  if the source is read-only, the insertion is undone.  Within one buffer a
+  move is a single undo step.  Moving text into itself does nothing.
+- The selection is limited to the window where the drag started; there is
+  no auto-scrolling when dragging past the window edges.
+
+## Development
+
+```sh
+make            # compile (warnings are errors), checkdoc, test
+make lint       # package-lint (downloaded from MELPA into .deps/)
+```
+
+Tests are plain ERT and run in batch mode: mouse events are synthesized
+and `read-event` is replaced by a queue.
+
+## License
+
+GPL-3.0-or-later.

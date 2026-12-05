@@ -1,0 +1,3 @@
+(drag-copy :fetcher github
+           :repo "Matafou/drag-copy"
+           :files ("drag-copy.el"))
