@@ -80,15 +80,6 @@ into, say, `~/.emacs.d/site-lisp/drag-copy/`.  Then, in your init file:
 (drag-copy-mode 1)
 ```
 
-or, equivalently, with `use-package` (no `:ensure`, so package.el is
-not involved):
-
-```elisp
-(use-package drag-copy
-  :load-path "~/.emacs.d/site-lisp/drag-copy"
-  :config (drag-copy-mode 1))
-```
-
 Optionally, byte-compile the file (`M-x byte-compile-file`).  If you do,
 recompile after each update, or set `load-prefer-newer` to `t` so that
 an outdated `.elc` is never loaded instead of a newer `.el`.
@@ -148,6 +139,11 @@ make lint       # package-lint (downloaded from MELPA into .deps/)
 
 Tests are plain ERT and run in batch mode: mouse events are synthesized
 and `read-event` is replaced by a queue.
+
+Releases: bump the `Version:` header of `drag-copy.el` for every change
+that users should get.  By default (`use-package-vc-prefer-newest` is
+nil), `use-package :vc` installs the last commit that changed this
+header, not the latest commit.
 
 ## License
 
