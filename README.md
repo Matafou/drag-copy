@@ -41,6 +41,8 @@ GNU Emacs never had an equivalent in its default configuration;
 
 ## Installation
 
+### With package-vc
+
 Directly from this git repository, with Emacs 30 and `use-package`:
 
 ```elisp
@@ -58,12 +60,38 @@ or, with Emacs 29 or later, once:
 then `(drag-copy-mode 1)` in your init file.  Update with
 `M-x package-vc-upgrade RET drag-copy`.
 
-Manually: put `drag-copy.el` in your `load-path`, then
+### As a local file, without package.el
+
+The package is a single file, `drag-copy.el`, with no dependency.  Put it
+in some directory, for instance by cloning the repository (update later
+with `git pull`):
+
+```sh
+git clone https://github.com/Matafou/drag-copy ~/.emacs.d/site-lisp/drag-copy
+```
+
+or by just downloading
+[`drag-copy.el`](https://raw.githubusercontent.com/Matafou/drag-copy/main/drag-copy.el)
+into, say, `~/.emacs.d/site-lisp/drag-copy/`.  Then, in your init file:
 
 ```elisp
+(add-to-list 'load-path "~/.emacs.d/site-lisp/drag-copy")
 (require 'drag-copy)
 (drag-copy-mode 1)
 ```
+
+or, equivalently, with `use-package` (no `:ensure`, so package.el is
+not involved):
+
+```elisp
+(use-package drag-copy
+  :load-path "~/.emacs.d/site-lisp/drag-copy"
+  :config (drag-copy-mode 1))
+```
+
+Optionally, byte-compile the file (`M-x byte-compile-file`).  If you do,
+recompile after each update, or set `load-prefer-newer` to `t` so that
+an outdated `.elc` is never loaded instead of a newer `.el`.
 
 ## Usage
 
