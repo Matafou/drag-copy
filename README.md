@@ -41,13 +41,22 @@ GNU Emacs never had an equivalent in its default configuration;
 
 ## Installation
 
-From MELPA (once accepted):
+Directly from this git repository, with Emacs 30 and `use-package`:
 
 ```elisp
 (use-package drag-copy
-  :ensure t
+  :vc (:url "https://github.com/Matafou/drag-copy")
   :config (drag-copy-mode 1))
 ```
+
+or, with Emacs 29 or later, once:
+
+```elisp
+(package-vc-install "https://github.com/Matafou/drag-copy")
+```
+
+then `(drag-copy-mode 1)` in your init file.  Update with
+`M-x package-vc-upgrade RET drag-copy`.
 
 Manually: put `drag-copy.el` in your `load-path`, then
 
