@@ -99,7 +99,28 @@ Any other key or button pressed during the drag cancels it (and is then
 executed normally); `C-g` cancels too.
 
 This shadows the default `C-down-mouse-1` binding (`mouse-buffer-menu`).
-To use other buttons, rebind in `drag-copy-mode-map`, or on any keymap:
+
+### Using other buttons
+
+To keep the mode but use, say, Meta instead of Control, empty its keymap
+before binding the new buttons; otherwise the default `C-` bindings stay
+active alongside the new ones:
+
+```elisp
+(with-eval-after-load 'drag-copy
+  (setcdr drag-copy-mode-map nil)       ; drop the default bindings
+  (drag-copy-bind drag-copy-mode-map 'M-mouse-1 #'drag-copy)
+  (drag-copy-bind drag-copy-mode-map 'M-S-mouse-1 #'drag-copy-move))
+(drag-copy-mode 1)
+```
+
+`setcdr` empties the keymap in place, so the mode keeps using it.  Note
+that Meta-click is bound by default to the mouse commands of the
+secondary selection (`mouse-drag-secondary`...), and that many window
+managers intercept Alt-click.
+
+Alternatively, do not enable the mode at all and bind the commands
+directly, in the global map or any other keymap:
 
 ```elisp
 (drag-copy-bind global-map 'M-mouse-1 #'drag-copy)
