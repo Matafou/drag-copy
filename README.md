@@ -60,6 +60,38 @@ or, with Emacs 29 or later, once:
 then `(drag-copy-mode 1)` in your init file.  Update with
 `M-x package-vc-upgrade RET drag-copy`.
 
+### Pinning a revision
+
+Updating with `package-vc-upgrade` installs, and byte-compiles, whatever
+has been pushed, without review.  If you prefer to review the code
+before running it, pin a commit by its full hash (unlike a branch or a
+tag, a hash cannot be moved to other code):
+
+```elisp
+(use-package drag-copy
+  :vc (:url "https://github.com/Matafou/drag-copy"
+       :rev "<full commit hash>")
+  :config (drag-copy-mode 1))
+```
+
+To update, review the changes, then move the pin by hand:
+
+```sh
+cd ~/.emacs.d/elpa/drag-copy
+git fetch origin
+git log -p HEAD..origin/main        # review
+git checkout <new full commit hash>
+```
+
+then `M-x package-vc-rebuild RET drag-copy`, restart Emacs, and put the
+new hash in your init file (it is only used for fresh installations).
+Do not use `package-vc-upgrade` on a pinned package: the checkout is not
+on a branch, so `git pull` fails.
+
+The package being a single, short file, installing it as a local file
+(see below) and reading it once is an even simpler way to know exactly
+what you run.
+
 ### As a local file, without package.el
 
 The package is a single file, `drag-copy.el`, with no dependency.  Put it
