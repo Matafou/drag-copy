@@ -273,10 +273,21 @@ and `read-event` is replaced by a queue.
 Branches: `main` is for development, `release` is what users get.  To
 publish a new version:
 
-1. bump the `Version:` header of `drag-copy.el` and commit on `main`;
+1. bump the `Version:` header of `drag-copy.el`, add an entry to
+   [Changes](#changes), and commit on `main`;
 2. push `main` and wait for the CI to pass;
 3. fast-forward `release` to `main`: `git push origin main:release`;
 4. optionally, tag it: `git tag -s v0.3.0`, then push the tag.
+
+## Changes
+
+- 0.3.0: dragging above or below the window scrolls it (option
+  `drag-copy-auto-scroll`), the selection keeping its unit (characters,
+  words, lines).
+- 0.2.0: options `drag-copy-copy-button` and `drag-copy-move-button` to
+  choose the buttons (with `setopt`, Customize or `use-package`'s
+  `:custom`).
+- 0.1.0: initial version.
 
 ## License
 
