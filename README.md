@@ -43,18 +43,26 @@ GNU Emacs never had an equivalent in its default configuration;
 
 ### With package-vc
 
-Directly from this git repository, with Emacs 30 and `use-package`:
+Directly from this git repository, with Emacs 30 and `use-package`.
+The `release` branch holds the published version (`main` is for
+development):
 
 ```elisp
 (use-package drag-copy
-  :vc (:url "https://github.com/Matafou/drag-copy")
+  :vc (:url "https://github.com/Matafou/drag-copy"
+       :branch "release" :rev :newest)
   :config (drag-copy-mode 1))
 ```
+
+`:rev :newest` matters: without it, `use-package` checks out the last
+commit that changed the `Version:` header, outside of any branch, and
+`package-vc-upgrade` then fails ("You are not currently on a branch").
 
 or, with Emacs 29 or later, once:
 
 ```elisp
-(package-vc-install "https://github.com/Matafou/drag-copy")
+(package-vc-install
+ '(drag-copy :url "https://github.com/Matafou/drag-copy" :branch "release"))
 ```
 
 then `(drag-copy-mode 1)` in your init file.  Update with
@@ -79,7 +87,7 @@ To update, review the changes, then move the pin by hand:
 ```sh
 cd ~/.emacs.d/elpa/drag-copy
 git fetch origin
-git log -p HEAD..origin/main        # review
+git log -p HEAD..origin/release     # review
 git checkout <new full commit hash>
 ```
 
@@ -99,11 +107,12 @@ in some directory, for instance by cloning the repository (update later
 with `git pull`):
 
 ```sh
-git clone https://github.com/Matafou/drag-copy ~/.emacs.d/site-lisp/drag-copy
+git clone -b release https://github.com/Matafou/drag-copy \
+    ~/.emacs.d/site-lisp/drag-copy
 ```
 
 or by just downloading
-[`drag-copy.el`](https://raw.githubusercontent.com/Matafou/drag-copy/main/drag-copy.el)
+[`drag-copy.el`](https://raw.githubusercontent.com/Matafou/drag-copy/release/drag-copy.el)
 into, say, `~/.emacs.d/site-lisp/drag-copy/`.  Then, in your init file:
 
 ```elisp
@@ -156,7 +165,8 @@ buttons of your choice:
 
 ```elisp
 (use-package drag-copy
-  :vc (:url "https://github.com/Matafou/drag-copy")
+  :vc (:url "https://github.com/Matafou/drag-copy"
+       :branch "release" :rev :newest)
   :custom
   (drag-copy-copy-button 'C-mouse-1)
   (drag-copy-move-button 'C-S-mouse-1)
@@ -223,10 +233,13 @@ make lint       # package-lint (downloaded from MELPA into .deps/)
 Tests are plain ERT and run in batch mode: mouse events are synthesized
 and `read-event` is replaced by a queue.
 
-Releases: bump the `Version:` header of `drag-copy.el` for every change
-that users should get.  By default (`use-package-vc-prefer-newest` is
-nil), `use-package :vc` installs the last commit that changed this
-header, not the latest commit.
+Branches: `main` is for development, `release` is what users get.  To
+publish a new version:
+
+1. bump the `Version:` header of `drag-copy.el` and commit on `main`;
+2. push `main` and wait for the CI to pass;
+3. fast-forward `release` to `main`: `git push origin main:release`;
+4. optionally, tag it: `git tag -s v0.3.0`, then push the tag.
 
 ## License
 
