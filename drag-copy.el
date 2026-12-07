@@ -4,7 +4,7 @@
 
 ;; Author: Pierre Courtieu <Pierre.Courtieu@lecnam.net>
 ;; Maintainer: Pierre Courtieu <Pierre.Courtieu@lecnam.net>
-;; Version: 0.1.0
+;; Version: 0.2.0
 ;; Package-Requires: ((emacs "26.1"))
 ;; Keywords: mouse, convenience
 ;; URL: https://github.com/Matafou/drag-copy
@@ -53,9 +53,13 @@
 ;;   C-S-mouse-1 (drag, double, triple)  move the selected text to point
 ;;
 ;; Note that this shadows the default C-down-mouse-1 binding
-;; (`mouse-buffer-menu').  To use other keys, rebind the commands
-;; `drag-copy' and `drag-copy-move' in `drag-copy-mode-map', or call
-;; `drag-copy-bind' on any keymap.
+;; (`mouse-buffer-menu').  To use other buttons, set the options
+;; `drag-copy-copy-button' and `drag-copy-move-button', for instance:
+;;
+;;   (setopt drag-copy-copy-button 's-mouse-1
+;;           drag-copy-move-button 's-S-mouse-1)
+;;
+;; or, without the mode, call `drag-copy-bind' on any keymap.
 ;;
 ;; History:
 ;;
@@ -111,6 +115,14 @@ third click, the word is not inserted."
   (seq-remove (lambda (m) (memq m drag-copy--click-modifiers))
               (event-modifiers event)))
 
+(defun drag-copy--basic-type (event)
+  "Return the basic type of EVENT, like `event-basic-type'.
+Unlike `event-basic-type', this also works for an event symbol that
+Emacs has not parsed yet (e.g. a fresh `C-mouse-1'): `event-basic-type'
+returns nil for it, whereas `event-modifiers' parses it first."
+  (ignore (event-modifiers event))
+  (event-basic-type event))
+
 (defun drag-copy--same-modifiers-p (e1 e2)
   "Non-nil if events E1 and E2 have the same keyboard modifiers."
   (let ((m1 (drag-copy--key-modifiers e1))
@@ -136,7 +148,8 @@ mode line, header line, scroll bars, etc. are not."
 Keyboard modifiers are ignored: the user may release Control
 before the mouse button."
   (and (consp event)
-       (eq (event-basic-type event) (event-basic-type down-event))
+       (eq (drag-copy--basic-type event)
+           (drag-copy--basic-type down-event))
        ;; Note: double and triple clicks have no `click' modifier.
        (not (memq 'down (event-modifiers event)))))
 
@@ -162,7 +175,8 @@ with a higher click count)."
       (push next unread-command-events)
       (and (consp next)
            (memq 'down (event-modifiers next))
-           (eq (event-basic-type next) (event-basic-type down-event))
+           (eq (drag-copy--basic-type next)
+               (drag-copy--basic-type down-event))
            (= (event-click-count next) (1+ (event-click-count down-event)))
            (drag-copy--same-modifiers-p next down-event)))))
 
@@ -291,7 +305,7 @@ only the single-click binding exists, Emacs runs it for double
 clicks too, but with the click count erased from the event."
   (let* ((ev button)
          (mods (drag-copy--key-modifiers ev))
-         (base (event-basic-type ev)))
+         (base (drag-copy--basic-type ev)))
     (dolist (count '(nil double triple))
       (let ((keymods (append mods (and count (list count)))))
         (define-key map (vector (event-convert-list
@@ -306,12 +320,50 @@ clicks too, but with the click count erased from the event."
 
 ;;;; Minor mode
 
-(defvar drag-copy-mode-map
-  (let ((map (make-sparse-keymap)))
-    (drag-copy-bind map 'C-mouse-1 #'drag-copy)
-    (drag-copy-bind map 'C-S-mouse-1 #'drag-copy-move)
-    map)
-  "Keymap for `drag-copy-mode'.")
+(defvar drag-copy-mode-map (make-sparse-keymap)
+  "Keymap for `drag-copy-mode'.
+It is rebuilt from `drag-copy-copy-button' and `drag-copy-move-button'
+when the package is loaded and whenever one of these options is set
+with `setopt' or Customize; bindings added to it by hand are then lost.")
+
+(defvar drag-copy-copy-button)
+(defvar drag-copy-move-button)
+
+(defun drag-copy--update-map ()
+  "Rebuild `drag-copy-mode-map' from the button options."
+  (setcdr drag-copy-mode-map nil)
+  (let ((copy (and (boundp 'drag-copy-copy-button) drag-copy-copy-button))
+        (move (and (boundp 'drag-copy-move-button) drag-copy-move-button)))
+    (when copy (drag-copy-bind drag-copy-mode-map copy #'drag-copy))
+    (when move (drag-copy-bind drag-copy-mode-map move #'drag-copy-move))))
+
+(defun drag-copy--set-button (symbol value)
+  "Set SYMBOL to VALUE, a mouse button or nil, and update the keymap."
+  (unless (or (null value)
+              (and (symbolp value)
+                   (string-match-p
+                    "\\`mouse-[0-9]+\\'"
+                    (symbol-name (drag-copy--basic-type value)))))
+    (user-error "%s: not a mouse button: %S" symbol value))
+  (set-default symbol value)
+  (drag-copy--update-map))
+
+(defcustom drag-copy-copy-button 'C-mouse-1
+  "Mouse button, with modifiers, copying text in `drag-copy-mode'.
+For instance `C-mouse-1' (the default, as in XEmacs) or `s-mouse-1'.
+Single, double and triple presses are all bound.  nil means no
+button.  After the package is loaded, set this option with
+`setopt' or Customize (not `setq'), so that the keymap is updated."
+  :type '(choice (const :tag "None" nil)
+                 (symbol :tag "Button (e.g. C-mouse-1)"))
+  :set #'drag-copy--set-button)
+
+(defcustom drag-copy-move-button 'C-S-mouse-1
+  "Mouse button, with modifiers, moving text in `drag-copy-mode'.
+See `drag-copy-copy-button'."
+  :type '(choice (const :tag "None" nil)
+                 (symbol :tag "Button (e.g. C-S-mouse-1)"))
+  :set #'drag-copy--set-button)
 
 ;;;###autoload
 (define-minor-mode drag-copy-mode

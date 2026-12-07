@@ -401,5 +401,65 @@ BODY runs in buffer `dst' containing DST-TEXT, point at its end."
     (should (eq (lookup-key map [M-S-triple-down-mouse-2]) 'drag-copy-move))
     (should (eq (lookup-key map [M-S-double-drag-mouse-2]) 'ignore))))
 
+;;;; Button options
+
+(defmacro drag-copy-test--with-buttons (&rest body)
+  "Run BODY, then restore the button options and the keymap."
+  (declare (indent 0) (debug t))
+  `(let ((copy drag-copy-copy-button)
+         (move drag-copy-move-button))
+     (unwind-protect (progn ,@body)
+       (customize-set-variable 'drag-copy-copy-button copy)
+       (customize-set-variable 'drag-copy-move-button move))))
+
+(ert-deftest drag-copy-test-basic-type-fresh-symbol ()
+  "The basic type of a never-parsed event symbol is found."
+  (let ((sym (intern "C-H-A-s-mouse-7")))
+    (should (eq (drag-copy--basic-type sym) 'mouse-7))))
+
+(ert-deftest drag-copy-test-button-options-rebuild-map ()
+  (drag-copy-test--with-buttons
+    (customize-set-variable 'drag-copy-copy-button 's-mouse-1)
+    (customize-set-variable 'drag-copy-move-button 's-S-mouse-3)
+    (should (eq (lookup-key drag-copy-mode-map [s-double-down-mouse-1])
+                'drag-copy))
+    (should (eq (lookup-key drag-copy-mode-map [s-S-triple-down-mouse-3])
+                'drag-copy-move))
+    (should (eq (lookup-key drag-copy-mode-map [s-drag-mouse-1]) 'ignore))
+    (should-not (lookup-key drag-copy-mode-map [C-down-mouse-1]))
+    (should-not (lookup-key drag-copy-mode-map [C-S-down-mouse-1])))
+  ;; Restored.
+  (should (eq (lookup-key drag-copy-mode-map [C-down-mouse-1]) 'drag-copy)))
+
+(ert-deftest drag-copy-test-button-option-nil ()
+  (drag-copy-test--with-buttons
+    (customize-set-variable 'drag-copy-move-button nil)
+    (should (eq (lookup-key drag-copy-mode-map [C-down-mouse-1]) 'drag-copy))
+    (should-not (lookup-key drag-copy-mode-map [C-S-down-mouse-1]))))
+
+(ert-deftest drag-copy-test-button-option-invalid ()
+  (drag-copy-test--with-buttons
+    (should-error (customize-set-variable 'drag-copy-copy-button 'C-x)
+                  :type 'user-error)
+    (should-error (customize-set-variable 'drag-copy-copy-button "C-mouse-1")
+                  :type 'user-error)
+    (should (eq drag-copy-copy-button 'C-mouse-1))
+    (should (eq (lookup-key drag-copy-mode-map [C-down-mouse-1])
+                'drag-copy))))
+
+(ert-deftest drag-copy-test-button-option-setq-before-load ()
+  "A plain `setq' before loading the package is taken into account."
+  (let* ((lib (locate-library "drag-copy"))
+         (out (with-temp-buffer
+                (call-process
+                 (expand-file-name invocation-name invocation-directory)
+                 nil t nil "-Q" "--batch"
+                 "--eval" "(setq drag-copy-copy-button 'M-mouse-2)"
+                 "-l" lib
+                 "--eval"
+                 "(princ (list (lookup-key drag-copy-mode-map [M-triple-down-mouse-2]) (lookup-key drag-copy-mode-map [C-down-mouse-1]) (lookup-key drag-copy-mode-map [C-S-down-mouse-1])))")
+                (buffer-string))))
+    (should (string-match-p "(drag-copy nil drag-copy-move)" out))))
+
 (provide 'drag-copy-test)
 ;;; drag-copy-test.el ends here

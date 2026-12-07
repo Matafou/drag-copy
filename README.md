@@ -102,22 +102,34 @@ This shadows the default `C-down-mouse-1` binding (`mouse-buffer-menu`).
 
 ### Using other buttons
 
-To keep the mode but use, say, Meta instead of Control, empty its keymap
-before binding the new buttons; otherwise the default `C-` bindings stay
-active alongside the new ones:
+Set the options `drag-copy-copy-button` and `drag-copy-move-button`
+(a click event with its modifiers, or `nil` for none), for instance to
+use Super instead of Control:
 
 ```elisp
-(with-eval-after-load 'drag-copy
-  (setcdr drag-copy-mode-map nil)       ; drop the default bindings
-  (drag-copy-bind drag-copy-mode-map 'M-mouse-1 #'drag-copy)
-  (drag-copy-bind drag-copy-mode-map 'M-S-mouse-1 #'drag-copy-move))
+(setopt drag-copy-copy-button 's-mouse-1
+        drag-copy-move-button 's-S-mouse-1)
 (drag-copy-mode 1)
 ```
 
-`setcdr` empties the keymap in place, so the mode keeps using it.  Note
-that Meta-click is bound by default to the mouse commands of the
-secondary selection (`mouse-drag-secondary`...), and that many window
-managers intercept Alt-click.
+or with `M-x customize-group RET drag-copy`.  The keymap of the mode is
+rebuilt accordingly.  Use `setopt` (Emacs 29+) or
+`customize-set-variable` rather than `setq`, which only works if done
+before the package is loaded.
+
+Which modifier?  With mouse-1, in Emacs 30 by default:
+
+| Modifier       | Default binding                              | Note                         |
+|----------------|----------------------------------------------|------------------------------|
+| `C-` (default) | `mouse-buffer-menu`                          | as in XEmacs                 |
+| `C-S-`         | free                                         | default for moving           |
+| `M-`, `M-S-`   | secondary selection (`mouse-drag-secondary`) | Alt-click often taken by the window manager |
+| `C-M-`         | rectangular region (`mouse-drag-region-rectangle`) | not recommended        |
+| `s-`, `s-S-`   | free                                         | Super-click may be taken by the window manager |
+| `H-`, `A-`     | free                                         | need a key mapped to Hyper / Alt |
+
+Another button (`mouse-2`, `mouse-3`, extra buttons such as `mouse-8`)
+works too.
 
 Alternatively, do not enable the mode at all and bind the commands
 directly, in the global map or any other keymap:
@@ -134,6 +146,9 @@ uses it for double clicks too, but erases the click count from the event.
 
 ## Customization
 
+- `drag-copy-copy-button` (default `C-mouse-1`) and
+  `drag-copy-move-button` (default `C-S-mouse-1`): see
+  [Using other buttons](#using-other-buttons).
 - `drag-copy-kill-ring-save`: also push the text to the kill ring:
   `nil` (never), `t` (always), `move` (only when moving, the default).
 - `drag-copy-wait-for-triple-click` (default `t`): after a double click
