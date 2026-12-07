@@ -1,5 +1,7 @@
 # drag-copy
 
+![drag-copy demo: copying and moving text to point with C-mouse-1 and C-S-mouse-1](doc/drag-copy.gif)
+
 Select text with the mouse, anywhere, and have it inserted **at point** as
 soon as the button is released, without moving point, without touching the
 region, and without text properties.  The selection follows the standard
