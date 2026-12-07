@@ -11,7 +11,8 @@ It is a self-contained take on the idea of the built-in `mouse-copy.el`
   drag to select characters, double-click to select words (or a whole sexp
   or string when clicking on a delimiter), triple-click to select lines;
 - a double or triple click with no drag is enough to copy a word or a line;
-- the inserted text is plain, and the kill ring is left alone when copying;
+- the inserted text is plain, and the kill ring is (optionally) left
+  alone when copying;
 - the secondary selection is not used: `mouse-copy.el` works by dragging
   out a secondary selection (`mouse-drag-secondary`) and so overwrites
   both Emacs' secondary selection and the system `SECONDARY` selection.
