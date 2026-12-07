@@ -267,10 +267,17 @@ erased from the event: words and lines are then not selected unless the
 ```sh
 make            # compile (warnings are errors), checkdoc, test
 make lint       # package-lint (downloaded from MELPA into .deps/)
+make gif        # regenerate doc/drag-copy.gif
 ```
 
 Tests are plain ERT and run in batch mode: mouse events are synthesized
 and `read-event` is replaced by a queue.
+
+The demo GIF is recorded by `doc/demo/make-gif.sh` in `emacs -Q` on a
+virtual X display (nothing shows on your screen, your mouse is not
+touched): gestures are played with `xdotool`, recorded with `ffmpeg`,
+and clicks and keys are drawn afterwards by `doc/demo/overlay.py`.  It
+needs Xvfb, xdotool, ffmpeg, ImageMagick and python3.
 
 Branches: `main` is for development, `release` is what users get.  To
 publish a new version:

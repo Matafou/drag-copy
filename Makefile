@@ -12,7 +12,7 @@ LINT_INIT = --eval "(progn (require 'package) \
   (unless (package-installed-p 'package-lint) \
     (package-refresh-contents) (package-install 'package-lint)))"
 
-.PHONY: all compile test checkdoc lint clean
+.PHONY: all compile test checkdoc lint clean gif
 
 all: compile checkdoc test
 
@@ -32,5 +32,9 @@ lint:
 	$(BATCH) $(LINT_INIT) --eval "(require 'package-lint)" \
 	  -f package-lint-batch-and-exit $(EL)
 
+# Regenerate the demo GIF (needs Xvfb, xdotool, ffmpeg, ImageMagick).
+gif:
+	doc/demo/make-gif.sh doc/drag-copy.gif
+
 clean:
-	rm -f *.elc test/*.elc
+	rm -f *.elc test/*.elc doc/demo/*.elc
