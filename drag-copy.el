@@ -28,20 +28,29 @@
 
 ;; Select some text with the mouse, anywhere, and have it inserted at
 ;; point as soon as the button is released -- without moving point,
-;; without touching the region, and without text properties.  This is
-;; a self-contained take on the idea of the built-in `mouse-copy.el'
-;; (`mouse-drag-secondary-pasting'), with four differences:
+;; without touching the region, and without text properties.  The
+;; selection follows the standard Emacs click rules (`mouse-start-end'):
+;; drag to select characters, double-click to select words (or a whole
+;; sexp / string when clicking on a delimiter), triple-click to select
+;; lines; a double or triple click with no drag is enough.
 ;;
-;; - the selection follows the standard Emacs click rules
-;;   (`mouse-start-end'): a single click selects characters, a double
-;;   click selects words (or a whole sexp / string when clicking on a
-;;   delimiter), a triple click selects whole lines;
-;; - a double or triple click with no drag at all is enough to copy a
-;;   word or a line;
-;; - the inserted text is plain (no text properties), and the kill
-;;   ring is left alone unless asked otherwise;
+;; This is a self-contained take on the idea of the built-in
+;; `mouse-copy.el' (`mouse-drag-secondary-pasting' and
+;; `mouse-drag-secondary-moving'), which follows the same click rules.
+;; The differences are:
+;;
 ;; - the secondary selection (Emacs' and the system's) is not used,
-;;   and stays available for other purposes.
+;;   and stays available for other purposes;
+;; - the inserted text is plain (no text properties), and the kill
+;;   ring is left alone unless asked otherwise (moving with
+;;   `mouse-copy.el' goes through `kill-region');
+;; - a double or triple click is a single operation: one undo step
+;;   cancels it (one in each buffer when moving text between two
+;;   buffers), and it adds at most one entry to the kill ring;
+;; - moving inserts first and deletes the source afterwards, undoing
+;;   the insertion if the deletion fails;
+;; - on the other hand, `mouse-copy.el' scrolls the window when
+;;   dragging past its edges, `drag-copy' does not.
 ;;
 ;; Usage:
 ;;

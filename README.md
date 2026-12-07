@@ -2,23 +2,33 @@
 
 Select text with the mouse, anywhere, and have it inserted **at point** as
 soon as the button is released, without moving point, without touching the
-region, and without text properties.
+region, and without text properties.  The selection follows the standard
+Emacs click rules (`mouse-start-end`): drag to select characters,
+double-click to select words (or a whole sexp or string when clicking on a
+delimiter), triple-click to select lines; a double or triple click with no
+drag is enough.
 
 It is a self-contained take on the idea of the built-in `mouse-copy.el`
-(`mouse-drag-secondary-pasting`), with these differences:
+(`mouse-drag-secondary-pasting` and `mouse-drag-secondary-moving`), which
+follows the same click rules.  The differences are:
 
-- the selection follows the standard Emacs click rules (`mouse-start-end`):
-  drag to select characters, double-click to select words (or a whole sexp
-  or string when clicking on a delimiter), triple-click to select lines;
-- a double or triple click with no drag is enough to copy a word or a line;
-- the inserted text is plain, and the kill ring is (optionally) left
-  alone when copying;
 - the secondary selection is not used: `mouse-copy.el` works by dragging
   out a secondary selection (`mouse-drag-secondary`) and so overwrites
   both Emacs' secondary selection and the system `SECONDARY` selection.
   `drag-copy` leaves them alone, free for other uses (`M-mouse-1` /
   `M-mouse-2`, other programs).  Only the highlight face is borrowed
-  by default (see `drag-copy-face`).
+  by default (see `drag-copy-face`);
+- the inserted text is plain, and the kill ring is left alone when
+  copying (unless configured otherwise); moving with `mouse-copy.el` goes
+  through `kill-region`;
+- a double or triple click is a single, clean operation: one undo step
+  cancels it (one in each buffer when moving text between two buffers),
+  and it adds at most one entry to the kill ring.  See
+  [Multiple clicks](#multiple-clicks) for the details;
+- moving inserts the text first and deletes the source afterwards,
+  undoing the insertion if the deletion fails;
+- on the other hand, `mouse-copy.el` scrolls the window when dragging past
+  its edges; `drag-copy` does not.
 
 ## History: XEmacs' `mouse-track-insert`
 
@@ -215,6 +225,28 @@ uses it for double clicks too, but erases the click count from the event.
   line.  Set to `nil` for instant word copy if you never triple-click.
 - `drag-copy-face` (default `secondary-selection`): highlight of the text
   being selected.
+
+## Multiple clicks
+
+Emacs sends a triple click as a double click (press and release) followed
+by a third press.  To insert the line only, after a double click without
+drag `drag-copy` waits up to `double-click-time` (500 ms by default) for a
+third press before inserting the word.  The cost is this delay when
+copying a word; set `drag-copy-wait-for-triple-click` to `nil` to avoid
+it if you never triple-click.
+
+`mouse-copy.el` does not wait, so its triple click is a double click
+followed by a third one.  When copying, the word is inserted, then
+replaced by the line: two undo steps are needed to cancel it.  When
+moving, the word is moved, then the rest of its line: the kill ring
+gets two entries, and the line arrives in pieces.
+
+The double and triple presses must be bound explicitly, which
+`drag-copy-mode` and `drag-copy-bind` do.  When only the single press is
+bound, as `mouse-copy.el` suggests (`M-down-mouse-1`), Emacs runs the
+command for double and triple clicks as well, but with the click count
+erased from the event: words and lines are then not selected unless the
+`double-` and `triple-` events are bound too.
 
 ## Notes
 
