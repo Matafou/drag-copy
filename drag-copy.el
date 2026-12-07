@@ -4,7 +4,7 @@
 
 ;; Author: Pierre Courtieu <Pierre.Courtieu@lecnam.net>
 ;; Maintainer: Pierre Courtieu <Pierre.Courtieu@lecnam.net>
-;; Version: 0.2.0
+;; Version: 0.3.0
 ;; Package-Requires: ((emacs "26.1"))
 ;; Keywords: mouse, convenience
 ;; URL: https://github.com/Matafou/drag-copy
@@ -48,9 +48,10 @@
 ;;   cancels it (one in each buffer when moving text between two
 ;;   buffers), and it adds at most one entry to the kill ring;
 ;; - moving inserts first and deletes the source afterwards, undoing
-;;   the insertion if the deletion fails;
-;; - on the other hand, `mouse-copy.el' scrolls the window when
-;;   dragging past its edges, `drag-copy' does not.
+;;   the insertion if the deletion fails.
+;;
+;; Like `mouse-copy.el', dragging above or below the window scrolls it
+;; (see `drag-copy-auto-scroll').
 ;;
 ;; Usage:
 ;;
@@ -112,6 +113,12 @@ double click), then the line.  When non-nil, after a double click
 with no drag, the insertion is delayed until either another event
 arrives or `double-click-time' has elapsed; if that event is the
 third click, the word is not inserted."
+  :type 'boolean)
+
+(defcustom drag-copy-auto-scroll t
+  "Whether dragging above or below the window scrolls it.
+Scrolling uses `mouse-scroll-subr', like the standard mouse
+commands: see `mouse-scroll-delay' and `mouse-scroll-min-lines'."
   :type 'boolean)
 
 ;;;; Helpers
@@ -191,6 +198,40 @@ with a higher click count)."
 
 ;;;; Tracking the mouse
 
+(defun drag-copy--scroll-amount (window)
+  "Return how many lines to scroll WINDOW, given the mouse position.
+Return a negative number if the mouse is above WINDOW, a positive one
+if it is below (or on its mode line), and nil otherwise.  This is the
+computation done by `mouse-drag-secondary'."
+  (let* ((pos (mouse-position))
+         (row (cddr pos))
+         (edges (window-edges window))
+         (top (nth 1 edges))
+         (bottom (if (window-minibuffer-p window)
+                     (nth 3 edges)
+                   (1- (nth 3 edges))))) ; Do not count the mode line.
+    (when (and row (eq (car pos) (window-frame window)))
+      (cond ((< row top) (- row top))
+            ((>= row bottom) (1+ (- row bottom)))))))
+
+(defun drag-copy--scroll (window buffer jump ov start update-to)
+  "Scroll WINDOW showing BUFFER by JUMP lines until new input arrives.
+OV is the selection overlay and START the position where the drag
+started.  UPDATE-TO is a function of a buffer position that sets the
+selection from START to that position, by characters, words or lines."
+  (let* ((far-edge (lambda ()
+                     (if (> jump 0) (overlay-end ov) (overlay-start ov))))
+         (adjust (lambda () (funcall update-to (funcall far-edge)))))
+    (with-current-buffer buffer
+      ;; `mouse-scroll-subr' stretches OV from START to the newly
+      ;; visible text, by characters; ADJUST rounds the selection to
+      ;; words or lines.  ADJUST is not supported before Emacs 27.
+      (if (>= (or (cdr (func-arity 'mouse-scroll-subr)) 0) 5)
+          (mouse-scroll-subr window jump ov start adjust)
+        (mouse-scroll-subr window jump ov start)))
+    (funcall adjust)))
+
+
 (defun drag-copy--track (down-event)
   "Track the mouse after DOWN-EVENT and return the selected text range.
 Return a list (BUFFER BEG END RELEASE-EVENT), or nil if the drag
@@ -206,23 +247,37 @@ button release aborts the drag and is pushed back to
              (range (with-current-buffer buffer
                       (mouse-start-end start start mode)))
              (ov (make-overlay (car range) (cadr range) buffer))
+             (update-to (lambda (pos)
+                          (let ((r (with-current-buffer buffer
+                                     (mouse-start-end start pos mode))))
+                            (move-overlay ov (car r) (cadr r)))))
              (update (lambda (p)
                        (when (drag-copy--usable-posn-p p window)
-                         (let ((r (with-current-buffer buffer
-                                    (mouse-start-end start (posn-point p)
-                                                     mode))))
-                           (move-overlay ov (car r) (cadr r))))))
+                         (funcall update-to (posn-point p)))))
              result)
         (overlay-put ov 'face drag-copy-face)
         (overlay-put ov 'window window)
         (unwind-protect
             (track-mouse
+              ;; As `mouse-drag-track': with `track-mouse' set to t,
+              ;; events over the tool bar or the tab bar are reported
+              ;; as happening there, which breaks a drag started in the
+              ;; window body below these bars (bug#51794).  Any other
+              ;; non-nil value behaves as t in older Emacsen.
+              (setq track-mouse 'drag-tracking)
               (let (event done)
                 (while (not done)
                   (setq event (read-event))
                   (cond
                    ((mouse-movement-p event)
-                    (funcall update (event-start event)))
+                    (let ((p (event-start event)))
+                      (if (drag-copy--usable-posn-p p window)
+                          (funcall update-to (posn-point p))
+                        (let ((jump (and drag-copy-auto-scroll
+                                         (drag-copy--scroll-amount window))))
+                          (when jump
+                            (drag-copy--scroll window buffer jump ov start
+                                               update-to))))))
                    ((drag-copy--ignorable-event-p event))
                    ((drag-copy--release-p event down-event)
                     ;; Motion events may be coalesced: trust the release.
@@ -274,7 +329,14 @@ itself does nothing.  Return the text, or nil if nothing was done."
 
 (defun drag-copy--run (down-event move)
   "Select text from DOWN-EVENT and copy it (or MOVE it) to point."
-  (let ((sel (drag-copy--track down-event)))
+  (let ((dest (point-marker))
+        sel)
+    (unwind-protect
+        (setq sel (drag-copy--track down-event))
+      ;; Scrolling the selected window during the drag moves its
+      ;; point: go back to the insertion point.
+      (goto-char dest)
+      (set-marker dest nil))
     (pcase sel
       (`(,buffer ,beg ,end ,release)
        (unless (or (= beg end)

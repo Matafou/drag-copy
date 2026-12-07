@@ -26,9 +26,9 @@ follows the same click rules.  The differences are:
   and it adds at most one entry to the kill ring.  See
   [Multiple clicks](#multiple-clicks) for the details;
 - moving inserts the text first and deletes the source afterwards,
-  undoing the insertion if the deletion fails;
-- on the other hand, `mouse-copy.el` scrolls the window when dragging past
-  its edges; `drag-copy` does not.
+  undoing the insertion if the deletion fails.
+
+Like `mouse-copy.el`, dragging above or below the window scrolls it.
 
 ## History: XEmacs' `mouse-track-insert`
 
@@ -225,6 +225,10 @@ uses it for double clicks too, but erases the click count from the event.
   line.  Set to `nil` for instant word copy if you never triple-click.
 - `drag-copy-face` (default `secondary-selection`): highlight of the text
   being selected.
+- `drag-copy-auto-scroll` (default `t`): dragging above or below the
+  window scrolls it, as with the standard mouse commands (speed:
+  `mouse-scroll-delay`, `mouse-scroll-min-lines`).  The insertion point
+  does not move, even when dragging in the window where it is.
 
 ## Multiple clicks
 
@@ -253,8 +257,8 @@ erased from the event: words and lines are then not selected unless the
 - Moving is safe: the text is inserted first and the source deleted after;
   if the source is read-only, the insertion is undone.  Within one buffer a
   move is a single undo step.  Moving text into itself does nothing.
-- The selection is limited to the window where the drag started; there is
-  no auto-scrolling when dragging past the window edges.
+- The selection is limited to the window where the drag started.  It
+  scrolls vertically only.
 
 ## Development
 

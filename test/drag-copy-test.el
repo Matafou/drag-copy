@@ -401,6 +401,127 @@ BODY runs in buffer `dst' containing DST-TEXT, point at its end."
     (should (eq (lookup-key map [M-S-triple-down-mouse-2]) 'drag-copy-move))
     (should (eq (lookup-key map [M-S-double-drag-mouse-2]) 'ignore))))
 
+;;;; Auto-scroll
+
+(defvar drag-copy-test--scroll-calls nil
+  "Jumps passed to the fake `mouse-scroll-subr'.")
+
+(defmacro drag-copy-test--with-scroll (row far &rest body)
+  "Run BODY with the mouse at frame ROW and a fake `mouse-scroll-subr'.
+The fake scroll moves point to FAR, the far edge of the newly visible
+text, stretches the overlay to it and calls ADJUST, as the real one
+does."
+  (declare (indent 2) (debug t))
+  `(let ((drag-copy-test--scroll-calls nil))
+     (cl-letf (((symbol-function 'mouse-position)
+                (lambda () (cons (selected-frame) (cons 0 ,row))))
+               ((symbol-function 'mouse-scroll-subr)
+                (lambda (_window jump &optional overlay start adjust)
+                  (push jump drag-copy-test--scroll-calls)
+                  (goto-char ,far)
+                  (move-overlay overlay (min start ,far) (max start ,far))
+                  (when adjust (funcall adjust)))))
+       ,@body)))
+
+(defun drag-copy-test--bottom-row ()
+  "A frame row below the text area of the selected window."
+  (+ 2 (nth 3 (window-edges))))
+
+(ert-deftest drag-copy-test-scroll-down ()
+  "Dragging below the window scrolls it and extends the selection."
+  (drag-copy-test--with "foo bar baz qux" ""
+    (drag-copy-test--with-scroll (drag-copy-test--bottom-row) 12
+      (drag-copy-test--press
+       #'drag-copy
+       (drag-copy-test--ev 'C-down-mouse-1 1 1)
+       (drag-copy-test--move 4)
+       (drag-copy-test--move 12 'mode-line)
+       (list 'C-drag-mouse-1 (drag-copy-test--posn 1)
+             (drag-copy-test--posn 12 'mode-line)))
+      ;; Two rows below the window, mode line excluded.
+      (should (equal drag-copy-test--scroll-calls
+                     (list (- (drag-copy-test--bottom-row)
+                              (1- (nth 3 (window-edges)))
+                              -1))))
+      (should (equal (buffer-string) "foo bar baz"))
+      (drag-copy-test--no-overlay src))))
+
+(ert-deftest drag-copy-test-scroll-up-by-lines ()
+  "A triple click dragged above the window selects whole lines."
+  (drag-copy-test--with "l1\nl2\nl3\n" ""
+    (drag-copy-test--with-scroll -2 2
+      (drag-copy-test--press
+       #'drag-copy
+       (drag-copy-test--ev 'C-triple-down-mouse-1 8 3)
+       (drag-copy-test--move 2 'header-line)
+       (list 'C-triple-drag-mouse-1 (drag-copy-test--posn 8)
+             (drag-copy-test--posn 2 'header-line) 3))
+      (should (equal drag-copy-test--scroll-calls
+                     (list (- -2 (nth 1 (window-edges))))))
+      (should (equal (buffer-string) "l1\nl2\nl3\n")))))
+
+(ert-deftest drag-copy-test-scroll-disabled ()
+  (drag-copy-test--with "foo bar baz qux" ""
+    (let ((drag-copy-auto-scroll nil))
+      (drag-copy-test--with-scroll (drag-copy-test--bottom-row) 12
+        (drag-copy-test--press
+         #'drag-copy
+         (drag-copy-test--ev 'C-down-mouse-1 1 1)
+         (drag-copy-test--move 4)
+         (drag-copy-test--move 12 'mode-line)
+         (list 'C-drag-mouse-1 (drag-copy-test--posn 1)
+               (drag-copy-test--posn 12 'mode-line)))
+        (should-not drag-copy-test--scroll-calls)
+        (should (equal (buffer-string) "foo"))))))
+
+(ert-deftest drag-copy-test-no-scroll-beside-window ()
+  "Leaving the window sideways does not scroll."
+  (drag-copy-test--with "foo bar baz qux" ""
+    (drag-copy-test--with-scroll 1 12
+      (drag-copy-test--press
+       #'drag-copy
+       (drag-copy-test--ev 'C-down-mouse-1 1 1)
+       (drag-copy-test--move 4)
+       (drag-copy-test--move 12 'vertical-line)
+       (list 'C-drag-mouse-1 (drag-copy-test--posn 1)
+             (drag-copy-test--posn 12 'vertical-line)))
+      (should-not drag-copy-test--scroll-calls)
+      (should (equal (buffer-string) "foo")))))
+
+(ert-deftest drag-copy-test-scroll-keeps-insertion-point ()
+  "Scrolling the selected window moves its point; insertion does not."
+  (drag-copy-test--with "foo bar baz qux" ""
+    (with-current-buffer src
+      (goto-char (point-max))
+      (drag-copy-test--with-scroll (drag-copy-test--bottom-row) 12
+        (drag-copy-test--press
+         #'drag-copy
+         (drag-copy-test--ev 'C-down-mouse-1 1 1)
+         (drag-copy-test--move 12 'mode-line)
+         (list 'C-drag-mouse-1 (drag-copy-test--posn 1)
+               (drag-copy-test--posn 12 'mode-line))))
+      (should (equal (buffer-string) "foo bar baz quxfoo bar baz"))
+      (should (= (point) (point-max))))))
+
+;;;; Mouse tracking mode
+
+(ert-deftest drag-copy-test-track-mouse-drag-tracking ()
+  "Events are read with `track-mouse' set to `drag-tracking', then reset."
+  (drag-copy-test--with "foo bar" ""
+    (let ((seen nil)
+          (orig (symbol-function 'read-event)))
+      (cl-letf (((symbol-function 'read-event)
+                 (lambda (&rest args)
+                   (push track-mouse seen)
+                   (apply orig args))))
+        (drag-copy-test--press #'drag-copy
+                               (drag-copy-test--ev 'C-down-mouse-1 1 1)
+                               (drag-copy-test--move 4)
+                               (drag-copy-test--drag 'C-drag-mouse-1 1 4)))
+      (should (equal seen '(drag-tracking drag-tracking)))
+      (should-not track-mouse)
+      (should (equal (buffer-string) "foo")))))
+
 ;;;; Button options
 
 (defmacro drag-copy-test--with-buttons (&rest body)
