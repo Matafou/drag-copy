@@ -117,6 +117,21 @@ rebuilt accordingly.  Use `setopt` (Emacs 29+) or
 `customize-set-variable` rather than `setq`, which only works if done
 before the package is loaded.
 
+With `use-package`, use its `:custom` keyword.  The values are set
+before the package is loaded, so the keymap is built directly with the
+right buttons.  These are the defaults (Control), to be replaced by the
+buttons of your choice:
+
+```elisp
+(use-package drag-copy
+  :vc (:url "https://github.com/Matafou/drag-copy")
+  :custom
+  (drag-copy-copy-button 'C-mouse-1)
+  (drag-copy-move-button 'C-S-mouse-1)
+  :config
+  (drag-copy-mode 1))
+```
+
 Which modifier?  With mouse-1, in Emacs 30 by default:
 
 | Modifier       | Default binding                              | Note                         |
